@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Straight-PipeOS - V2 Cortex-Enhanced</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Share+Tech+Mono&display=swap');
+
+        :root {
+            --neon-blue: #00f2ff;
+            --neon-red: #ff004c;
+            --nos-blue: #0044ff;
+            --gemini-purple: #8e44ad;
+        }
+
+        body {
+            background-color: #050505;
+            color: white;
+            font-family: 'Orbitron', sans-serif;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        .carbon-bg {
+            background: linear-gradient(45deg, #1a1a1a 25%, #121212 25%, #121212 50%, #1a1a1a 50%, #1a1a1a 75%, #121212 75%, #121212 100%);
+            background-size: 10px 10px;
+        }
+
+        .gauge-container {
+            position: relative;
+            width: 200px;
+            height: 200px;
+            background: radial-gradient(circle, #222 0%, #000 70%);
+            border: 4px solid #333;
+            border-radius: 50%;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+
+        .needle {
+            position: absolute;
+            bottom: 50%;
+            left: 50%;
+            width: 3px;
+            height: 45%;
+            background: var(--neon-red);
+            transform-origin: bottom center;
+            transform: translateX(-50%) rotate(-120deg);
+            transition: transform 0.05s linear;
+            z-index: 10;
+            box-shadow: 0 0 8px var(--neon-red);
+        }
+
+        .gauge-value {
+            position: absolute;
+            width: 100%;
+            text-align: center;
+            bottom: 25px;
+            font-size: 1.1rem;
+            color: var(--neon-blue);
+            text-shadow: 0 0 8px var(--neon-blue);
+        }
+
+        .pedal-box {
+            width: 70px;
+            height: 160px;
+            background: #222;
+            border: 3px solid #444;
+            border-radius: 10px;
+            position: relative;
+            cursor: pointer;
+            box-shadow: inset 0 0 10px #000;
+        }
+
+        .pedal-surface {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(to bottom, #333, #111);
+            border-radius: 7px;
+            transform-origin: bottom;
+            transition: transform 0.1s;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-around;
+            align-items: center;
+        }
+
+        .nos-btn {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #0044ff 0%, #001144 100%);
+            border: 4px solid #00f2ff;
+            box-shadow: 0 0 15px var(--nos-blue);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: white;
+            transition: 0.1s;
+        }
+
+        .nos-btn:active {
+            transform: scale(0.9);
+            box-shadow: 0 0 40px var(--neon-blue);
+        }
+
+        .tick {
+            position: absolute;
+            width: 2px;
+            height: 8px;
+            background: #444;
+            left: 50%;
+            transform-origin: 0 100px;
+        }
+
+        .scanline {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 2px;
+            background: rgba(0, 242, 255, 0.03);
+            z-index: 100;
+            pointer-events: none;
+            animation: scan 4s linear infinite;
+        }
+
+        @three.js/examples/screenshots/webgl_animation_keyframes.jpg scan { from { top: 0; } to { top: 100vh; } }
+
+        /* Gemini UI Styles */
+        .gemini-panel {
+            background: rgba(15, 10, 25, 0.9);
+            border: 1px solid var(--gemini-purple);
+            box-shadow: 0 0 20px rgba(142, 68, 173, 0.2);
+        }
+
+        .gemini-btn {
+            background: linear-gradient(135deg, #6c5ce7, #a29bfe);
+            color: white;
+            font-family: 'Orbitron', sans-serif;
+            text-transform: uppercase;
+            font-size: 10px;
+            padding: 8px 12px;
+            border-radius: 4px;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .gemini-btn:hover {
+            filter: brightness(1.2);
+            box-shadow: 0 0 15px var(--gemini-purple);
+        }
+
+        #gemini-output {
+            scrollbar-width: thin;
+            scrollbar-color: var(--gemini-purple) transparent;
+        }
+
+        .loading-spinner {
+            width: 20px;
+            height: 20px;
+            border: 2px solid rgba(255,255,255,0.1);
+            border-top-color: var(--neon-blue);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @three.js/examples/screenshots/webgl_animation_keyframes.jpg spin { to { transform: rotate(360deg); } }
+
+        #visual-modal {
+            background: rgba(0,0,0,0.9);
+            backdrop-filter: blur(10px);
+        }
+    </style>
+</head>
+<body class="carbon-bg p-4 h-screen flex flex-col">
+
+    <div class="scanline"></div>
+
+    <!-- Header -->
+    <div class="flex justify-between items-start mb-4">
+        <div>
+            <h1 class="text-3xl font-bold tracking-tighter italic text-white uppercase">STRAIGHT-PIPE<span class="text-cyan-400">OS</span> V2</h1>
+            <p class="text-[10px] text-cyan-700 font-mono">HIVE+CORTEX LINK: INTEGRATED | GEMINI ✨ SUTURE STABLE</p>
+        </div>
+        <div class="bg-black/80 p-3 border border-gray-800 rounded flex gap-4 font-mono text-[10px]">
+            <div class="flex flex-col">
+                <span class="text-gray-500 uppercase">Sound Engine</span>
+                <span id="audio-status" class="text-red-600">STANDBY (CLIQUEZ)</span>
+            </div>
+            <div class="flex flex-col">
+                <span class="text-gray-500 uppercase">Cortex Status</span>
+                <span id="gcp-load-text" class="text-cyan-400">NOMINAL</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content Area -->
+    <div class="flex-1 flex flex-col lg:flex-row gap-4 overflow-hidden">
+        
+        <!-- Dashboard Left: Gauges -->
+        <div class="flex-1 grid grid-cols-2 gap-4 items-center justify-items-center">
+            <div class="flex flex-col items-center">
+                <div class="gauge-container" id="g-eta">
+                    <div class="needle" id="n-eta"></div>
+                    <div class="absolute inset-0 flex items-center justify-center pt-12 text-[9px] text-gray-500 uppercase">Efficiency η</div>
+                    <div class="gauge-value" id="v-eta">0.00</div>
+                </div>
+            </div>
+            <div class="flex flex-col items-center">
+                <div class="gauge-container" id="g-ve">
+                    <div class="needle" id="n-ve"></div>
+                    <div class="absolute inset-0 flex items-center justify-center pt-12 text-[9px] text-gray-500 uppercase">Vide Évité</div>
+                    <div class="gauge-value" id="v-ve">0%</div>
+                </div>
+            </div>
+            <div class="flex flex-col items-center">
+                <div class="gauge-container" id="g-bp">
+                    <div class="needle" id="n-bp"></div>
+                    <div class="absolute inset-0 flex items-center justify-center pt-12 text-[9px] text-gray-500 uppercase">Boost BP</div>
+                    <div class="gauge-value" id="v-bp">x1.0</div>
+                </div>
+            </div>
+            <div class="flex flex-col items-center">
+                <div class="gauge-container" id="g-turbo">
+                    <div class="needle" id="n-turbo"></div>
+                    <div class="absolute inset-0 flex items-center justify-center pt-12 text-[9px] text-gray-500 uppercase">MS Turbo</div>
+                    <div class="gauge-value" id="v-turbo">0 ms</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Gemini Control Panel -->
+        <div class="w-full lg:w-96 gemini-panel rounded-xl p-4 flex flex-col gap-4">
+            <div class="flex items-center justify-between border-b border-purple-900/50 pb-2">
+                <h2 class="text-xs font-bold text-purple-400 tracking-widest uppercase">✨ IA Cortex Analysis</h2>
+                <div id="gemini-loading" class="hidden">
+                    <div class="loading-spinner"></div>
+                </div>
+            </div>
+            
+            <div id="gemini-output" class="flex-1 overflow-y-auto text-[11px] font-mono text-gray-300 space-y-2 pr-2">
+                <div class="italic text-gray-500">// En attente d'une requête analytique...</div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+                <button id="btn-diagnostic" class="gemini-btn">✨ Diagnostic</button>
+                <button id="btn-vocal" class="gemini-btn">✨ Vocalize</button>
+                <button id="btn-visual" class="gemini-btn">✨ Visualiser</button>
+                <button id="btn-optimize" class="gemini-btn">✨ Suture</button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Bottom Controls -->
+    <div class="h-32 flex items-center justify-around bg-black/40 border-t border-white/10 rounded-t-3xl mt-4 px-8">
+        <div class="hidden md:block w-1/4 font-mono text-[9px] text-gray-500 h-20 overflow-hidden" id="log-box">
+            <div>> Système Straight-PipeOS V2 stable.</div>
+        </div>
+
+        <div class="flex flex-col items-center gap-2">
+            <div class="nos-btn" id="nos-trigger">NOS</div>
+            <span class="text-[9px] text-cyan-400 font-bold uppercase tracking-tighter">Nitrous Oxide</span>
+        </div>
+
+        <div class="flex flex-col items-center gap-2">
+            <div class="pedal-box" id="gas-pedal">
+                <div class="pedal-surface" id="pedal-surface">
+                    <div class="text-[8px] text-gray-700 font-bold mt-auto pb-2">GAZ</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal pour l'image générée -->
+    <div id="visual-modal" class="fixed inset-0 hidden z-[200] flex items-center justify-center p-8">
+        <div class="relative max-w-2xl w-full bg-[#111] border-2 border-cyan-500 rounded-xl overflow-hidden shadow-2xl">
+            <div id="image-container" class="aspect-square w-full bg-black flex items-center justify-center">
+                <div class="text-cyan-500 animate-pulse uppercase text-xs">Forgeron Digital en cours...</div>
+            </div>
+            <button onclick="document.getElementById('visual-modal').classList.add('hidden')" class="absolute top-4 right-4 bg-red-600 text-white w-8 h-8 rounded-full">✕</button>
+        </div>
+    </div>
+
+    <script>
+        // API Configuration
+        const apiKey = "YOUR_GEMINI_API_KEY_HERE"; // Remplacez par votre clé API Gemini
+        const GEMINI_MODEL = "gemini-2.5-flash-preview-09-2025";
+        const IMAGEN_MODEL = "imagen-4.0-generate-001";
+        const TTS_MODEL = "gemini-2.5-flash-preview-tts";
+
+        // Global State
+        const state = {
+            eta: 0.8,
+            ve: 0.85,
+            bp: 1.0,
+            load: 0.1,
+            nosActive: false,
+            audioEnabled: false
+        };
+
+        // --- GEMINI API INTEGRATIONS ---
+
+        async function fetchWithBackoff(url, payload, retries = 5) {
+            let delay = 1000;
+            for (let i = 0; i < retries; i++) {
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    
+                    const data = await response.json();
+                    
+                    if (!response.ok) {
+                        const errorMsg = data.error?.message || `HTTP ${response.status}`;
+                        throw new Error(errorMsg);
+                    }
+                    
+                    return data;
+                } catch (error) {
+                    if (i === retries - 1) {
+                        displayGeminiOutput(`ERREUR CRITIQUE: ${error.message}`);
+                        throw error;
+                    }
+                    await new Promise(res => setTimeout(res, delay));
+                    delay *= 2;
+                }
+            }
+        }
+
+        async function callGemini(prompt, systemInstruction = "") {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+                systemInstruction: { parts: [{ text: systemInstruction }] }
+            };
+
+            return fetchWithBackoff(url, payload);
+        }
+
+        function displayGeminiOutput(text) {
+            const out = document.getElementById('gemini-output');
+            const entry = document.createElement('div');
+            entry.className = 'border-l-2 border-purple-500 pl-2 py-1 mb-2 bg-purple-900/10';
+            entry.innerHTML = `<span class="text-purple-400 font-bold uppercase text-[9px]">IA CORTEX ></span><br>${text}`;
+            out.prepend(entry);
+        }
+
+        // --- BUTTON HANDLERS WITH PROTECTION ---
+
+        document.getElementById('btn-diagnostic').onclick = async () => {
+            const loader = document.getElementById('gemini-loading');
+            loader.classList.remove('hidden');
+            
+            const prompt = `Analyse télémétrie: η=${state.eta.toFixed(2)}, Ve=${Math.round(state.ve*100)}%, Bp=x${state.bp.toFixed(1)}. Réponds comme un ingénieur IA cyberpunk.`;
+            
+            try {
+                const res = await callGemini(prompt, "Tu es le cerveau d'Alexandria.");
+                // PROTECTION: Utilisation du Optional Chaining pour éviter le crash si candidates est absent
+                const content = res?.candidates?.[0]?.content?.parts?.[0]?.text || "L'IA n'a pas pu générer d'analyse. Vérifiez la clé API.";
+                displayGeminiOutput(content);
+            } catch (err) {
+                console.error("Diagnostic failed", err);
+            } finally {
+                loader.classList.add('hidden');
+            }
+        };
+
+        document.getElementById('btn-optimize').onclick = async () => {
+            const loader = document.getElementById('gemini-loading');
+            loader.classList.remove('hidden');
+            displayGeminiOutput("Lancement routine de Suture ✨...");
+            
+            try {
+                const res = await callGemini("Suggère une optimisation pour le vide Ve.", "Expert en Suture.");
+                const content = res?.candidates?.[0]?.content?.parts?.[0]?.text || "Suture impossible : Signal interrompu.";
+                displayGeminiOutput(content);
+            } catch (err) {
+                console.error("Optimization failed", err);
+            } finally {
+                loader.classList.add('hidden');
+            }
+        };
+
+        document.getElementById('btn-visual').onclick = async () => {
+            const modal = document.getElementById('visual-modal');
+            const container = document.getElementById('image-container');
+            modal.classList.remove('hidden');
+            container.innerHTML = '<div class="text-cyan-500 animate-pulse uppercase text-xs">Extraction de la vision...</div>';
+            
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${IMAGEN_MODEL}:predict?key=${apiKey}`;
+            const prompt = `Futuristic blue glowing engine module, carbon fiber, hyper-detailed cyberpunk hardware component.`;
+            
+            try {
+                const res = await fetchWithBackoff(url, {
+                    instances: [{ prompt: prompt }],
+                    parameters: { sampleCount: 1 }
+                });
+                
+                const base64 = res?.predictions?.[0]?.bytesBase64Encoded;
+                if (base64) {
+                    container.innerHTML = `<img src="data:image/png;base64,${base64}" class="w-full h-full object-cover">`;
+                } else {
+                    container.innerHTML = '<div class="text-red-500 text-xs">Échec : Réponse visuelle vide.</div>';
+                }
+            } catch (e) {
+                container.innerHTML = '<div class="text-red-500 text-xs text-center p-4">ERREUR VISUALISATION:<br>Clé API invalide ou quota Imagen épuisé.</div>';
+            }
+        };
+
+        document.getElementById('btn-vocal').onclick = async () => {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${TTS_MODEL}:generateContent?key=${apiKey}`;
+            const text = `Rapport Alexandria. Efficience de ${state.eta.toFixed(2)}. Suture stable.`;
+            
+            try {
+                const res = await fetchWithBackoff(url, {
+                    contents: [{ parts: [{ text: "Say technically: " + text }] }],
+                    generationConfig: {
+                        responseModalities: ["AUDIO"],
+                        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } }
+                    }
+                });
+                
+                const audioData = res?.candidates?.[0]?.content?.parts?.find(p => p.inlineData)?.inlineData?.data;
+                if (audioData) {
+                    const binary = atob(audioData);
+                    const array = new Int16Array(new Uint8Array(binary.length).map((_, i) => binary.charCodeAt(i)).buffer);
+                    
+                    // PCM to WAV simple conversion
+                    const sampleRate = 24000;
+                    const buffer = new ArrayBuffer(44 + array.length * 2);
+                    const view = new DataView(buffer);
+                    const s = (o, str) => { for(let i=0; i<str.length; i++) view.setUint8(o+i, str.charCodeAt(i)); };
+                    s(0, 'RIFF'); view.setUint32(4, 36 + array.length * 2, true);
+                    s(8, 'WAVE'); s(12, 'fmt '); view.setUint32(16, 16, true);
+                    view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+                    view.setUint32(24, sampleRate, true); view.setUint32(28, sampleRate * 2, true);
+                    view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+                    s(36, 'data'); view.setUint32(40, array.length * 2, true);
+                    for(let i=0; i<array.length; i++) view.setInt16(44 + i*2, array[i], true);
+                    
+                    new Audio(URL.createObjectURL(new Blob([buffer], {type: 'audio/wav'}))).play();
+                }
+            } catch (e) {
+                displayGeminiOutput("Erreur Audio: Le module vocal n'est pas disponible.");
+            }
+        };
+
+        // --- CORE ENGINE LOGIC (Dashboard Simulation) ---
+
+        let audioCtx, osc, gain, lfo, lfoG;
+
+        function initAudio() {
+            if (state.audioEnabled) return;
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            osc = audioCtx.createOscillator(); osc.type = 'sawtooth';
+            gain = audioCtx.createGain(); gain.gain.value = 0.05;
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'lowpass'; filter.frequency.value = 350;
+            lfo = audioCtx.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 8;
+            lfoG = audioCtx.createGain(); lfoG.gain.value = 5;
+            lfo.connect(lfoG); lfoG.connect(osc.frequency);
+            osc.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(); lfo.start();
+            state.audioEnabled = true;
+            document.getElementById('audio-status').innerText = "V8 CORTEX ON";
+            document.getElementById('audio-status').className = "text-green-500";
+        }
+
+        document.body.addEventListener('click', initAudio, {once: true});
+
+        const pedal = document.getElementById('gas-pedal');
+        const surf = document.getElementById('pedal-surface');
+        let pressing = false;
+
+        const updateL = (e) => {
+            if (!pressing) return;
+            const rect = pedal.getBoundingClientRect();
+            const y = e.touches ? e.touches[0].clientY : e.clientY;
+            state.load = Math.max(0.1, Math.min(1.0, 1 - ((y - rect.top) / rect.height)));
+            surf.style.transform = `perspective(100px) rotateX(${state.load * -35}deg)`;
+        };
+
+        pedal.addEventListener('mousedown', (e) => { pressing = true; updateL(e); });
+        window.addEventListener('mousemove', updateL);
+        window.addEventListener('mouseup', () => { pressing = false; state.load = 0.1; surf.style.transform = `rotateX(0deg)`; });
+
+        const nosTrigger = document.getElementById('nos-trigger');
+        nosTrigger.onmousedown = () => { state.nosActive = true; nosTrigger.style.background = "#00f2ff"; nosTrigger.style.color = "black"; };
+        window.onmouseup = () => { state.nosActive = false; nosTrigger.style.background = ""; nosTrigger.style.color = ""; };
+
+        function loop() {
+            const targetE = (state.load * 8) + (state.nosActive ? 4 : 0);
+            state.eta += (targetE - state.eta) * 0.1;
+            const targetB = 1.0 + (state.load * 2) + (state.nosActive ? 7 : 0);
+            state.bp += (targetB - state.bp) * 0.05;
+            state.ve = 0.88 + (Math.sin(Date.now() / 600) * 0.04) - (state.load * 0.08);
+            
+            if (state.audioEnabled) {
+                osc.frequency.setTargetAtTime(45 + (state.eta * 18), audioCtx.currentTime, 0.05);
+                lfo.frequency.setTargetAtTime(8 + (state.eta * 1.5), audioCtx.currentTime, 0.05);
+                gain.gain.setTargetAtTime(0.04 + (state.load * 0.12), audioCtx.currentTime, 0.05);
+            }
+
+            render();
+            requestAnimationFrame(loop);
+        }
+
+        function render() {
+            const setN = (id, val, min, max) => {
+                const deg = -120 + ((val - min) / (max - min) * 240);
+                document.getElementById(id).style.transform = `translateX(-50%) rotate(${Math.min(130, Math.max(-130, deg))}deg)`;
+            };
+            setN('n-eta', state.eta, 0, 12);
+            setN('n-ve', state.ve, 0, 1);
+            setN('n-bp', state.bp, 1, 10);
+            setN('n-turbo', 300 - (300 - state.eta*25), 0, 300);
+
+            document.getElementById('v-eta').innerText = state.eta.toFixed(2);
+            document.getElementById('v-ve').innerText = Math.round(state.ve * 100) + '%';
+            document.getElementById('v-bp').innerText = 'x' + state.bp.toFixed(1);
+            document.getElementById('v-turbo').innerText = Math.round(300 - state.eta*25) + ' ms';
+        }
+
+        loop();
+    </script>
+</body>
+</html>
